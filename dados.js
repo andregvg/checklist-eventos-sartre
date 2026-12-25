@@ -5,7 +5,10 @@ import { pessoas, dadosDeExemplo } from './exemplo.js';
 
 const CHAVE = 'checklist-eventos-sartre';
 const CHAVE_USUARIO = 'checklist-eventos-sartre-usuario';
-const DIAS_DE_ALERTA = 3;
+
+// Dias antes do prazo em que o responsável pode ser lembrado.
+export const OPCOES_DE_LEMBRETE = [15, 7, 3, 1];
+export const LEMBRETE_PADRAO = [1];
 
 export const STATUS = { pendente: 'Pendente', andamento: 'Em andamento', feito: 'Feito' };
 export { pessoas };
@@ -61,7 +64,7 @@ export function excluirEvento(id) {
 // ---------- Demandas ----------
 
 const porPrazo = (a, b) =>
-  (a.status === 'feito') - (b.status === 'feito') || (a.prazo || '9').localeCompare(b.prazo || '9');
+  (a.status === 'feito') - (b.status === 'feito') || prazoDe(a).localeCompare(prazoDe(b));
 
 export const demanda = id => dados.demandas.find(d => d.id === id);
 export const demandasDoEvento = id => dados.demandas.filter(d => d.eventoId === id).sort(porPrazo);
@@ -100,10 +103,10 @@ export function excluirDemanda(id) {
   gravar();
 }
 
-// Copia só o que fazer e as observações: responsável e prazo são próprios de cada evento.
+// Copia o que fazer, as observações e os lembretes: responsável e prazo são próprios de cada evento.
 export function copiarDemandas(origem, destino) {
-  for (const { tarefa, observacoes } of demandasDoEvento(origem)) {
-    salvarDemanda({ eventoId: destino, tarefa, observacoes, responsaveis: [], prazo: '' });
+  for (const { tarefa, observacoes, lembretes } of demandasDoEvento(origem)) {
+    salvarDemanda({ eventoId: destino, tarefa, observacoes, lembretes, responsaveis: [], prazo: '' });
   }
 }
 
@@ -111,18 +114,29 @@ const registrar = (d, texto) => d.historico.unshift({ quem: usuario().id, quando
 
 // ---------- Prazos e avisos ----------
 
+// Sem prazo próprio, vale o primeiro dia do evento.
+const prazoDe = d => d.prazo || evento(d.eventoId).datas[0];
+
 // Devolve { tipo, texto } ou null quando não há o que alertar.
 export function alertaDePrazo(d) {
-  if (!d.prazo || d.status === 'feito') return null;
-  const dias = diasAte(d.prazo);
-  if (dias < -1) return { tipo: 'atrasada', texto: `Atrasada há ${-dias} dias` };
-  if (dias === -1) return { tipo: 'atrasada', texto: 'Atrasada desde ontem' };
-  if (dias === 0) return { tipo: 'proxima', texto: 'Vence hoje' };
-  if (dias === 1) return { tipo: 'proxima', texto: 'Vence amanhã' };
-  if (dias <= DIAS_DE_ALERTA) return { tipo: 'proxima', texto: `Vence em ${dias} dias` };
+  if (d.status === 'feito') return null;
+  const dias = diasAte(prazoDe(d));
+  const eventoComecou = diasAte(evento(d.eventoId).datas[0]) <= 0;
+
+  if (dias <= 0 && eventoComecou) return { tipo: 'esgotada', texto: 'Prazo esgotado: o evento já começou!' };
+  if (dias < 0) return { tipo: 'esgotada', texto: `Prazo esgotado há ${contarDias(-dias)}` };
+  if (dias === 0) return { tipo: 'esgotada', texto: 'O prazo se esgota hoje!' };
+  if (dias <= Math.max(...d.lembretes)) return { tipo: 'proxima', texto: `Vence em ${contarDias(dias)}` };
   return null;
 }
 
+const contarDias = n => n === 1 ? '1 dia' : `${n} dias`;
+
+export const textoDosLembretes = d =>
+  d.lembretes.length ? `Lembretes: ${d.lembretes.map(contarDias).join(', ')} antes` : 'Sem lembretes antes do prazo';
+
+export const lembraHoje = d => d.lembretes.includes(diasAte(prazoDe(d)));
+export const esgotou = d => alertaDePrazo(d)?.tipo === 'esgotada';
 export const demandasComAlerta = () => minhasDemandas().filter(alertaDePrazo);
 export const meusAvisos = () => dados.avisos.filter(a => a.para === usuario().id);
 export const totalDeAvisos = () => meusAvisos().filter(a => !a.lido).length + demandasComAlerta().length;

@@ -11,6 +11,7 @@ export function dadosDeExemplo() {
     evento(1, 'Simulação da ONU', [7, 10, 11], 'Unidades Centro e Jardim', '06h30 às 18h30', 'Ensino Médio', 180, 40),
     evento(2, 'Formatura do 9º ano', [24], 'Teatro (fictício)', '19h às 22h', 'Ensino Fundamental', 90, 270),
     evento(3, 'Excursão ao museu', [38], 'Museu (fictício)', '07h às 13h', '6º ano', 60, 6),
+    evento(4, 'Encontro de famílias', [0], 'Unidade Centro', '18h às 20h', 'Famílias', 0, 80),
   ];
 
   const demandas = [
@@ -23,12 +24,13 @@ export function dadosDeExemplo() {
     demanda(1, 'Separar bandeiras, banner e tripé', [6], -2, 'Verificar o estado de cada um.', 'feito'),
     demanda(1, 'Fazer o pedido dos martelos', [7], -3, '', 'feito'),
     demanda(1, 'Impressões, bótons e acrílicos dos comitês', [], 4),
-    demanda(2, 'Alugar 20 mesas', [1], 10, 'Alguém na unidade para receber na véspera e para acompanhar a retirada no dia seguinte.', 'andamento', 'Comparando orçamentos'),
+    demanda(2, 'Alugar 20 mesas', [1], 10, 'Alguém na unidade para receber na véspera e para acompanhar a retirada no dia seguinte.', 'andamento', 'Comparando orçamentos', [15, 7, 3, 1]),
     demanda(2, 'Receber as mesas na unidade', [8, 9], 23, 'Entrega entre 8h e 11h.'),
     demanda(2, 'Acompanhar a retirada das mesas', [8], 25),
     demanda(2, 'Contratar fotógrafo', [11], 8, '', 'feito'),
     demanda(3, 'Reservar o ônibus', [10], 15),
     demanda(3, 'Enviar autorizações às famílias', [13], 20, 'Recolher assinadas até a semana anterior.'),
+    demanda(4, 'Alugar cadeiras', [1], -1, 'Fechar com o fornecedor.', 'pendente', '', [7, 3, 1]),
   ].map((d, i) => ({ ...d, id: i + 1 }));
 
   const avisos = [{
@@ -46,7 +48,7 @@ function evento(id, nome, dias, local, horario, publico, alunos, demais) {
   };
 }
 
-function demanda(eventoId, tarefa, responsaveis, prazo, observacoes = '', status = 'pendente', andamento = '') {
+function demanda(eventoId, tarefa, responsaveis, prazo, observacoes = '', status = 'pendente', andamento = '', lembretes = [3, 1]) {
   const historico = [{ quem: 0, quando: new Date().toISOString(), texto: 'criou a demanda' }];
-  return { eventoId, tarefa, responsaveis, prazo: emDias(prazo), observacoes, status, andamento, criadoPor: 0, historico };
+  return { eventoId, tarefa, responsaveis, prazo: emDias(prazo), observacoes, lembretes, status, andamento, criadoPor: 0, historico };
 }

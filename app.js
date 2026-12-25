@@ -25,7 +25,7 @@ function linhaDemanda(d, mostrarEvento) {
   const alerta = dados.alertaDePrazo(d);
   const feito = d.status === 'feito';
   return html`
-    <li class="demanda ${d.status} ${dados.emAberto(d) && 'aberta'}">
+    <li class="demanda ${d.status} ${dados.emAberto(d) && 'aberta'} ${alerta?.tipo}">
       <button class="check" data-acao="marcar" data-id="${d.id}" ${!dados.podeMarcar(d) && html`disabled`}
         aria-label="${feito ? 'Desmarcar' : 'Marcar como feito'}: ${d.tarefa}">${feito && '✓'}</button>
       <button class="corpo" data-acao="abrirDemanda" data-id="${d.id}">
@@ -138,14 +138,17 @@ const telas = {
   },
 
   avisos() {
-    const prazos = dados.demandasComAlerta();
+    const alertas = dados.demandasComAlerta();
+    const esgotadas = alertas.filter(dados.esgotou);
+    const proximas = alertas.filter(d => !dados.esgotou(d));
     const avisos = dados.meusAvisos();
     const corpo = html`
       ${'Notification' in window && Notification.permission === 'granted'
         ? html`<button data-acao="testarNotificacao">Testar notificação neste celular</button>`
         : html`<button class="principal" data-acao="ativarNotificacoes">Ativar notificações</button>`}
-      <h2>Prazos</h2>
-      ${prazos.length ? listaDemandas(prazos, true) : vazio('Nenhum prazo próximo ou vencido.')}
+      ${esgotadas.length > 0 && html`<h2 class="urgente">⚠ Prazo esgotado</h2>${listaDemandas(esgotadas, true)}`}
+      <h2>Prazos chegando</h2>
+      ${proximas.length ? listaDemandas(proximas, true) : vazio('Nenhum prazo chegando.')}
       <h2>Novidades</h2>
       ${avisos.length ? avisos.map(a => html`
         <button class="cartao aviso ${!a.lido && 'novo'}" data-acao="abrirDemanda" data-id="${a.demandaId}">
@@ -245,7 +248,7 @@ const acoes = {
     const pode = dados.podeMarcar(d);
     abrirJanela(html`
       <h2>${d.tarefa}</h2>
-      <p class="ajuda">${dados.evento(d.eventoId).nome} · ${dados.nomes(d.responsaveis)}${d.prazo && ` · até ${dataCompleta(d.prazo)}`}</p>
+      <p class="ajuda">${dados.evento(d.eventoId).nome} · ${dados.nomes(d.responsaveis)}${d.prazo && ` · até ${dataCompleta(d.prazo)}`}<br>${dados.textoDosLembretes(d)}</p>
       <fieldset class="status" ${!pode && html`disabled`}>
         <legend>Status</legend>
         ${Object.entries(dados.STATUS).map(([valor, nome]) => html`
@@ -271,7 +274,8 @@ const acoes = {
   },
 
   editarDemanda({ id, evento }) {
-    const d = dados.demanda(Number(id)) ?? { eventoId: Number(evento), tarefa: '', responsaveis: [], prazo: '', observacoes: '' };
+    const d = dados.demanda(Number(id)) ?? { eventoId: Number(evento), tarefa: '', responsaveis: [], prazo: '', observacoes: '', lembretes: dados.LEMBRETE_PADRAO };
+    const outroLembrete = d.lembretes.find(dias => !dados.OPCOES_DE_LEMBRETE.includes(dias));
     const opcoes = [{ id: 'equipe', nome: 'Equipe toda' }, ...dados.pessoas];
     abrirJanela(html`
       <h2>${d.id ? 'Editar demanda' : 'Nova demanda'}</h2>
@@ -281,6 +285,12 @@ const acoes = {
         ${opcoes.map(p => html`<label><input type="checkbox" name="responsaveis" value="${p.id}" ${d.responsaveis.includes(p.id) && html`checked`}>${p.nome}</label>`)}
       </fieldset>
       <label>Prazo <input type="date" name="prazo" value="${d.prazo}"></label>
+      <p class="ajuda">Evento: ${dados.evento(d.eventoId).datas.map(dataCompleta).join(', ')}. Sem prazo, vale o primeiro dia do evento.</p>
+      <fieldset class="opcoes"><legend>Lembrar o responsável</legend>
+        ${dados.OPCOES_DE_LEMBRETE.map(dias => html`<label><input type="checkbox" name="lembretes" value="${dias}" ${d.lembretes.includes(dias) && html`checked`}>${dias === 1 ? 'Na véspera' : `${dias} dias antes`}</label>`)}
+      </fieldset>
+      <label>Outro lembrete (dias antes)
+        <input type="number" name="lembretes" min="1" max="365" inputmode="numeric" value="${outroLembrete}" placeholder="Ex.: 10"></label>
       <label>Observações <textarea name="observacoes" rows="4">${d.observacoes}</textarea></label>
       ${rodape(d.id && dados.podeExcluir(d) && html`<button type="button" class="perigo" data-acao="excluirDemanda" data-id="${d.id}">Excluir</button>`)}`,
     campos => {
@@ -290,6 +300,7 @@ const acoes = {
         tarefa: texto(campos, 'tarefa'),
         responsaveis: marcados.includes('equipe') ? ['equipe'] : marcados.map(Number),
         prazo: campos.get('prazo'),
+        lembretes: [...new Set(campos.getAll('lembretes').filter(Boolean).map(Number))].sort((a, b) => b - a),
         observacoes: texto(campos, 'observacoes'),
       }, d.id);
       recado('Demanda salva.');
@@ -384,8 +395,12 @@ async function notificar(titulo, corpo) {
 // Na demonstração o lembrete aparece ao abrir o app; com o servidor, chegará com ele fechado.
 function lembrarPrazos() {
   if (!dados.usuario() || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const total = dados.demandasComAlerta().length;
-  if (total) notificar('Atenção aos prazos', `Demandas vencidas ou perto do prazo: ${total}`);
+  const tarefas = lista => lista.map(d => d.tarefa).join(', ');
+  const alertas = dados.demandasComAlerta();
+  const esgotadas = alertas.filter(dados.esgotou);
+  const lembretes = alertas.filter(dados.lembraHoje);
+  if (lembretes.length) notificar('Lembrete de prazo', tarefas(lembretes));
+  if (esgotadas.length) notificar('⚠ Prazo esgotado e ainda não feito', tarefas(esgotadas));
 }
 
 // ---------- Início ----------

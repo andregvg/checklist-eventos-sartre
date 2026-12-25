@@ -65,6 +65,8 @@ dt { color: var(--suave); }
 .demanda.aberta { background: #ffe875; border-color: #c79a00; }
 .demanda.feito { background: var(--verde-claro); border-color: #a5d6b7; }
 .demanda.feito strong { text-decoration: line-through; }
+.demanda.esgotada { border: 2px solid var(--vermelho); }
+.urgente { color: var(--vermelho); }
 .check { flex: none; width: 32px; min-height: 32px; height: 32px; margin: .8rem 0 0 .8rem; padding: 0; border: 2px solid var(--suave); border-radius: 50%; font-weight: 700; position: relative; }
 .check::after { content: ''; position: absolute; inset: -8px; }
 .check:disabled { border-style: dashed; opacity: .45; cursor: not-allowed; }
@@ -78,7 +80,7 @@ dt { color: var(--suave); }
 .etiqueta.aberta { background: #3d2c00; color: #fff; }
 mark { padding: 0 .3rem; border-radius: 4px; background: #ffe875; color: #3d2c00; }
 .etiqueta.feito { color: var(--verde); }
-.etiqueta.atrasada { background: var(--vermelho); color: #fff; }
+.etiqueta.esgotada { background: var(--vermelho); color: #fff; }
 .nota { font-style: italic; }
 .obs { padding-left: .6rem; border-left: 3px solid var(--linha); font-size: .9rem; white-space: pre-line; }
 
