@@ -30,7 +30,7 @@ function linhaDemanda(d, mostrarEvento) {
         aria-label="${feito ? 'Desmarcar' : 'Marcar como feito'}: ${d.tarefa}">${feito && '✓'}</button>
       <button class="corpo" data-acao="abrirDemanda" data-id="${d.id}">
         <strong>${d.tarefa}</strong>
-        <span class="detalhe">${mostrarEvento ? dados.evento(d.eventoId).nome : dados.nomes(d.responsaveis)}${d.prazo && ` · até ${dataCurta(d.prazo)}`}</span>
+        <span class="detalhe">${mostrarEvento && `${dados.evento(d.eventoId).nome} · `}${dados.nomes(d.responsaveis)}${d.prazo && ` · até ${dataCurta(d.prazo)}`}</span>
         <span class="etiquetas">
           <span class="etiqueta ${d.status}">${dados.STATUS[d.status]}</span>
           ${dados.emAberto(d) && html`<span class="etiqueta aberta">Definir responsável</span>`}
@@ -140,7 +140,8 @@ const telas = {
   avisos() {
     const alertas = dados.demandasComAlerta();
     const esgotadas = alertas.filter(dados.esgotou);
-    const proximas = alertas.filter(d => !dados.esgotou(d));
+    const proximas = alertas.filter(d => dados.alertaDePrazo(d)?.tipo === 'proxima');
+    const abertas = alertas.filter(d => !dados.alertaDePrazo(d));
     const avisos = dados.meusAvisos();
     const corpo = html`
       ${'Notification' in window && Notification.permission === 'granted'
@@ -149,6 +150,7 @@ const telas = {
       ${esgotadas.length > 0 && html`<h2 class="urgente">⚠ Prazo esgotado</h2>${listaDemandas(esgotadas, true)}`}
       <h2>Prazos chegando</h2>
       ${proximas.length ? listaDemandas(proximas, true) : vazio('Nenhum prazo chegando.')}
+      ${abertas.length > 0 && html`<h2>Em aberto: definir responsável</h2>${listaDemandas(abertas, true)}`}
       <h2>Novidades</h2>
       ${avisos.length ? avisos.map(a => html`
         <button class="cartao aviso ${!a.lido && 'novo'}" data-acao="abrirDemanda" data-id="${a.demandaId}">
@@ -292,7 +294,7 @@ const acoes = {
       <label>Outro lembrete (dias antes)
         <input type="number" name="lembretes" min="1" max="365" inputmode="numeric" value="${outroLembrete}" placeholder="Ex.: 10"></label>
       <label>Observações <textarea name="observacoes" rows="4">${d.observacoes}</textarea></label>
-      ${rodape(d.id && dados.podeExcluir(d) && html`<button type="button" class="perigo" data-acao="excluirDemanda" data-id="${d.id}">Excluir</button>`)}`,
+      ${rodape(d.id && dados.podeExcluirDemanda(d) && html`<button type="button" class="perigo" data-acao="excluirDemanda" data-id="${d.id}">Excluir</button>`)}`,
     campos => {
       const marcados = campos.getAll('responsaveis');
       dados.salvarDemanda({
@@ -331,7 +333,7 @@ const acoes = {
       ${campo('diretor', 'Direção da unidade')}
       ${campo('publico', 'Público-alvo / segmento')}
       <div class="dupla">${campo('alunos', 'Alunos', numero)}${campo('demais', 'Demais', numero)}</div>
-      ${rodape(e.id && dados.podeExcluir(e) && html`<button type="button" class="perigo" data-acao="excluirEvento" data-id="${e.id}">Excluir</button>`)}`,
+      ${rodape(e.id && dados.podeExcluirEvento() && html`<button type="button" class="perigo" data-acao="excluirEvento" data-id="${e.id}">Excluir</button>`)}`,
     campos => {
       const valores = Object.fromEntries(
         ['nome', 'horario', 'local', 'unidade', 'diretor', 'publico'].map(nome => [nome, texto(campos, nome)]));
@@ -399,6 +401,8 @@ function lembrarPrazos() {
   const alertas = dados.demandasComAlerta();
   const esgotadas = alertas.filter(dados.esgotou);
   const lembretes = alertas.filter(dados.lembraHoje);
+  const abertas = alertas.filter(dados.emAberto);
+  if (abertas.length) notificar('Demandas sem responsável', tarefas(abertas));
   if (lembretes.length) notificar('Lembrete de prazo', tarefas(lembretes));
   if (esgotadas.length) notificar('⚠ Prazo esgotado e ainda não feito', tarefas(esgotadas));
 }

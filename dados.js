@@ -38,7 +38,8 @@ const ehResponsavel = (d, id) => d.responsaveis.includes('equipe') || d.responsa
 
 export const emAberto = d => !d.responsaveis.length && d.status !== 'feito';
 export const podeMarcar = d => ehResponsavel(d, usuario().id);
-export const podeExcluir = item => usuario().coordena || item.criadoPor === usuario().id;
+export const podeExcluirEvento = () => usuario().coordena;
+export const podeExcluirDemanda = d => usuario().coordena || d.criadoPor === usuario().id;
 
 // ---------- Eventos ----------
 
@@ -137,7 +138,10 @@ export const textoDosLembretes = d =>
 
 export const lembraHoje = d => d.lembretes.includes(diasAte(prazoDe(d)));
 export const esgotou = d => alertaDePrazo(d)?.tipo === 'esgotada';
-export const demandasComAlerta = () => minhasDemandas().filter(alertaDePrazo);
+// A coordenação acompanha os prazos de todos e o que está sem responsável.
+export const demandasComAlerta = () => usuario().coordena
+  ? dados.demandas.filter(d => alertaDePrazo(d) || emAberto(d)).sort(porPrazo)
+  : minhasDemandas().filter(alertaDePrazo);
 export const meusAvisos = () => dados.avisos.filter(a => a.para === usuario().id);
 export const totalDeAvisos = () => meusAvisos().filter(a => !a.lido).length + demandasComAlerta().length;
 
