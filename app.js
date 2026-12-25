@@ -56,12 +56,27 @@ function progresso(eventoId) {
 
 const datasDoEvento = e => e.datas.map(dataCurta).join(', ');
 
+// ---------- Instalação no celular ----------
+
+let instalador = null; // o Chrome entrega aqui o pedido de instalação
+
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+function convite() {
+  if (instalado()) return '';
+  if (instalador) return html`<button class="principal" data-acao="instalar">Instalar no celular</button>`;
+  return html`<p class="cartao"><strong>Use como aplicativo</strong>
+    <span>iPhone: no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”.</span>
+    <span>Android: no Chrome, toque em ⋮ e em “Instalar app”.</span></p>`;
+}
+
 // ---------- Telas ----------
 
 const telas = {
   entrar: () => ({
     titulo: 'Checklist Eventos Sartre',
     corpo: html`
+      ${convite()}
       <h2>Quem é você?</h2>
       <p class="ajuda">Escolha um nome para testar. Depois, troque de pessoa para ver os avisos que ela recebe.</p>
       <div class="pessoas">${dados.pessoas.map(p => html`<button data-acao="entrar" data-id="${p.id}">${p.nome}</button>`)}</div>`,
@@ -215,6 +230,12 @@ const campoData = (valor = '', obrigatorio = false) =>
   html`<input type="date" name="datas" value="${valor}" aria-label="Data" ${obrigatorio && html`required`}>`;
 
 const acoes = {
+  async instalar() {
+    await instalador.prompt();
+    instalador = null;
+    desenhar();
+  },
+
   entrar({ id }) {
     dados.entrar(id);
     location.hash = '#/minhas';
@@ -417,6 +438,12 @@ document.addEventListener('click', e => {
 window.addEventListener('hashchange', () => {
   desenhar();
   scrollTo(0, 0);
+});
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  instalador = e;
+  if (!dados.usuario()) desenhar();
 });
 
 navigator.serviceWorker?.register('sw.js');

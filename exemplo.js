@@ -2,7 +2,7 @@
 import { emDias } from './datas.js';
 
 export const pessoas = [
-  'Coordenação', 'André', 'Beatriz', 'Caio', 'Daniela', 'Eduarda', 'Fábio', 'Gustavo',
+  'Coordenação', 'André', 'Bianca', 'Caio', 'Daniela', 'Eduarda', 'Fábio', 'Gustavo',
   'Helena', 'Isabel', 'Lucas', 'Marina', 'Otávio', 'Patrícia', 'Renato',
 ].map((nome, id) => ({ id, nome, coordena: id === 0 }));
 
