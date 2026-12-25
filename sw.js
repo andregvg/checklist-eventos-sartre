@@ -1,5 +1,5 @@
 // Busca sempre a versão mais nova; sem internet, usa a última cópia guardada.
-const CACHE = 'check-eventos';
+const CACHE = 'checklist-eventos-sartre';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

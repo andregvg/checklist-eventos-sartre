@@ -1,6 +1,6 @@
 {
-  "name": "Check Eventos",
-  "short_name": "Check Eventos",
+  "name": "Checklist Eventos Sartre",
+  "short_name": "Eventos Sartre",
   "description": "Demandas e checklists da equipe de eventos",
   "lang": "pt-BR",
   "start_url": "./",

@@ -25,7 +25,7 @@ function linhaDemanda(d, mostrarEvento) {
   const alerta = dados.alertaDePrazo(d);
   const feito = d.status === 'feito';
   return html`
-    <li class="demanda ${d.status}">
+    <li class="demanda ${d.status} ${dados.emAberto(d) && 'aberta'}">
       <button class="check" data-acao="marcar" data-id="${d.id}" ${!dados.podeMarcar(d) && html`disabled`}
         aria-label="${feito ? 'Desmarcar' : 'Marcar como feito'}: ${d.tarefa}">${feito && '✓'}</button>
       <button class="corpo" data-acao="abrirDemanda" data-id="${d.id}">
@@ -33,6 +33,7 @@ function linhaDemanda(d, mostrarEvento) {
         <span class="detalhe">${mostrarEvento ? dados.evento(d.eventoId).nome : dados.nomes(d.responsaveis)}${d.prazo && ` · até ${dataCurta(d.prazo)}`}</span>
         <span class="etiquetas">
           <span class="etiqueta ${d.status}">${dados.STATUS[d.status]}</span>
+          ${dados.emAberto(d) && html`<span class="etiqueta aberta">Definir responsável</span>`}
           ${alerta && html`<span class="etiqueta ${alerta.tipo}">${alerta.texto}</span>`}
         </span>
         ${d.status === 'andamento' && d.andamento && html`<span class="nota">${d.andamento}</span>`}
@@ -47,9 +48,10 @@ const listaDemandas = (lista, mostrarEvento = false) =>
 function progresso(eventoId) {
   const lista = dados.demandasDoEvento(eventoId);
   const feitas = lista.filter(d => d.status === 'feito').length;
+  const abertas = lista.filter(dados.emAberto).length;
   return html`
     <progress value="${feitas}" max="${lista.length || 1}"></progress>
-    <span class="detalhe">${lista.length ? `${feitas} de ${lista.length} feitas` : 'Nenhuma demanda ainda'}</span>`;
+    <span class="detalhe">${lista.length ? `${feitas} de ${lista.length} feitas` : 'Nenhuma demanda ainda'}${abertas > 0 && html` · <mark>${abertas} sem responsável</mark>`}</span>`;
 }
 
 const datasDoEvento = e => e.datas.map(dataCurta).join(', ');
@@ -58,7 +60,7 @@ const datasDoEvento = e => e.datas.map(dataCurta).join(', ');
 
 const telas = {
   entrar: () => ({
-    titulo: 'Check Eventos',
+    titulo: 'Checklist Eventos Sartre',
     corpo: html`
       <h2>Quem é você?</h2>
       <p class="ajuda">Escolha um nome para testar. Depois, troque de pessoa para ver os avisos que ela recebe.</p>
@@ -127,7 +129,7 @@ const telas = {
         <div class="nao-imprime">${lista.length ? listaDemandas(lista) : vazio('Adicione a primeira demanda deste evento.')}</div>
         <table class="so-imprime">
           <tr><th>Responsável</th><th>Providenciar</th><th>Prazo</th><th>Observações</th><th>Status</th></tr>
-          ${lista.map(d => html`<tr>
+          ${lista.map(d => html`<tr class="${dados.emAberto(d) && 'aberta'}">
             <td>${dados.nomes(d.responsaveis)}</td><td>${d.tarefa}</td><td>${d.prazo && dataCurta(d.prazo)}</td>
             <td>${d.observacoes}</td><td>${dados.STATUS[d.status]}${d.status === 'andamento' && d.andamento && `: ${d.andamento}`}</td>
           </tr>`)}
@@ -249,7 +251,7 @@ const acoes = {
         ${Object.entries(dados.STATUS).map(([valor, nome]) => html`
           <label class="${valor}"><input type="radio" name="status" value="${valor}" ${d.status === valor && html`checked`}>${nome}</label>`)}
       </fieldset>
-      ${!pode && html`<p class="ajuda">Só quem é responsável muda o status.</p>`}
+      ${!pode && html`<p class="ajuda">${dados.emAberto(d) ? 'Demanda em aberto: toque em “Editar demanda” para definir o responsável.' : 'Só quem é responsável muda o status.'}</p>`}
       <label>Em que pé está?
         <input name="andamento" value="${d.andamento}" placeholder="Ex.: em contato com o fornecedor" ${!pode && html`disabled`}></label>
       <label>Observações

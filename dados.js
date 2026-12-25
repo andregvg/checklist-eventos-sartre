@@ -3,8 +3,8 @@
 import { diasAte } from './datas.js';
 import { pessoas, dadosDeExemplo } from './exemplo.js';
 
-const CHAVE = 'check-eventos';
-const CHAVE_USUARIO = 'check-eventos-usuario';
+const CHAVE = 'checklist-eventos-sartre';
+const CHAVE_USUARIO = 'checklist-eventos-sartre-usuario';
 const DIAS_DE_ALERTA = 3;
 
 export const STATUS = { pendente: 'Pendente', andamento: 'Em andamento', feito: 'Feito' };
@@ -27,12 +27,13 @@ export const entrar = id => localStorage.setItem(CHAVE_USUARIO, id);
 export const sair = () => localStorage.removeItem(CHAVE_USUARIO);
 
 export function nomes(responsaveis) {
-  if (!responsaveis.length) return 'Sem responsável';
+  if (!responsaveis.length) return 'Em aberto';
   return responsaveis.map(id => id === 'equipe' ? 'Equipe' : pessoas[id].nome).join(' e ');
 }
 
 const ehResponsavel = (d, id) => d.responsaveis.includes('equipe') || d.responsaveis.includes(id);
 
+export const emAberto = d => !d.responsaveis.length && d.status !== 'feito';
 export const podeMarcar = d => ehResponsavel(d, usuario().id);
 export const podeExcluir = item => usuario().coordena || item.criadoPor === usuario().id;
 

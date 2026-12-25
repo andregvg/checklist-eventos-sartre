@@ -1,4 +1,4 @@
-# Check Eventos
+# Checklist Eventos Sartre
 
 Aplicativo de demandas e checklists para uma equipe de eventos escolares.
 
