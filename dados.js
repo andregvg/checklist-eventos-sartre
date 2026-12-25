@@ -137,6 +137,7 @@ export const textoDosLembretes = d =>
   d.lembretes.length ? `Lembretes: ${d.lembretes.map(contarDias).join(', ')} antes` : 'Sem lembretes antes do prazo';
 
 export const lembraHoje = d => d.lembretes.includes(diasAte(prazoDe(d)));
+export const venceEmBreve = d => diasAte(prazoDe(d)) <= 7;
 export const esgotou = d => alertaDePrazo(d)?.tipo === 'esgotada';
 // A coordenação acompanha os prazos de todos e o que está sem responsável.
 export const demandasComAlerta = () => usuario().coordena

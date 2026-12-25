@@ -16,3 +16,12 @@ export const dataCompleta = data => data.split('-').reverse().join('/');
 
 export const momento = iso =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+const pelaData = (data, formato) => new Date(`${data}T00:00`).toLocaleDateString('pt-BR', formato).replace('.', '');
+
+export const mesCurto = data => pelaData(data, { month: 'short' });
+
+const DIAS_PROXIMOS = { [-1]: 'ontem', 0: 'hoje', 1: 'amanhã' };
+
+export const dataAmigavel = data =>
+  DIAS_PROXIMOS[diasAte(data)] ?? `${pelaData(data, { weekday: 'short' })}, ${dataCurta(data)}`;
