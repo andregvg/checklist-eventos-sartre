@@ -1,0 +1,16 @@
+# Check Eventos
+
+Aplicativo de demandas e checklists para uma equipe de eventos escolares.
+
+**Versão de demonstração:** nomes e eventos fictícios; o que for marcado fica só no aparelho.
+
+| Arquivo | Para que serve |
+|---|---|
+| `index.html`, `estilo.css` | Página e aparência |
+| `app.js` | Telas, janelas e botões |
+| `dados.js` | Regras e gravação (único arquivo a trocar quando houver servidor) |
+| `exemplo.js` | Dados fictícios |
+| `datas.js` | Cálculo e formato de datas |
+| `sw.js`, `manifest.webmanifest` | Instalação no celular e uso sem internet |
+
+Para rodar: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`.
