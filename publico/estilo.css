@@ -27,12 +27,10 @@ input:not([type=radio], [type=checkbox]), textarea, select {
 
 /* Estrutura */
 #topo { position: sticky; top: 0; z-index: 1; background: var(--tinta); color: #fff; padding-top: env(safe-area-inset-top); }
-.faixa { padding: .25rem 1rem; background: #ffd977; color: #3d2c00; font-size: .8rem; text-align: center; }
-.faixa button { min-height: 28px; padding: 0 .2rem; border: 0; background: none; text-decoration: underline; }
 .barra { display: flex; align-items: center; gap: .75rem; max-width: 720px; margin: auto; padding: .6rem 1rem; }
 .barra h1 { flex: 1; font-size: 1.2rem; }
 .barra a { padding: 0 .75rem; margin-left: -.75rem; font-size: 2rem; line-height: 44px; }
-.barra button { flex: none; background: transparent; border-color: #ffffff80; font-size: .9rem; }
+.barra .conta { flex: none; margin: 0; padding: 0 .9rem; border: 1px solid #ffffff80; border-radius: 10px; font-size: .9rem; line-height: 42px; }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; max-width: 720px; margin: auto; padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
 #menu { position: fixed; inset: auto 0 0; display: flex; background: #fff; border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom); }
 #menu a { flex: 1; padding: .45rem; text-align: center; font-size: .8rem; color: var(--suave); }
@@ -43,7 +41,6 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; max-wi
 /* Conteúdo */
 .detalhe, .ajuda, .vazio { color: var(--suave); font-size: .9rem; }
 .vazio { padding: 1.25rem; text-align: center; }
-.pessoas { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .cartao { display: grid; gap: .4rem; width: 100%; padding: 1rem; background: #fff; border: 1px solid var(--linha); border-radius: 14px; text-align: left; }
 main details, main details[open] { display: grid; gap: .5rem; }
 details .cartao { margin-top: .5rem; }
@@ -87,6 +84,7 @@ mark { padding: 0 .3rem; border-radius: 4px; background: #ffe875; color: #3d2c00
 /* Janelas */
 dialog { width: min(560px, 100%); max-width: 100%; max-height: 92dvh; margin: auto auto 0; padding: 1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; color: inherit; }
 dialog::backdrop { background: #0d1b2a99; }
+button:disabled { opacity: .5; }
 form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { padding: 0; margin-bottom: .3rem; }
@@ -112,7 +110,7 @@ legend { padding: 0; margin-bottom: .3rem; }
 /* Impressão */
 .so-imprime { display: none; }
 @media print {
-  .faixa, #menu, #recado, .nao-imprime, .barra a, .barra button { display: none !important; }
+  #menu, #recado, .nao-imprime, .barra a { display: none !important; }
   body { background: #fff; font-size: 11pt; overflow-wrap: break-word; }
   #topo { position: static; background: none; color: #000; }
   main { max-width: none; padding: 0; }

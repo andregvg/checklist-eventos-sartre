@@ -3,6 +3,7 @@ import { dataCompleta, dataCurta, hoje, momento } from './datas.js';
 
 const $ = seletor => document.querySelector(seletor);
 const janela = $('#janela');
+const caixa = $('#recado');
 
 // ---------- HTML seguro: todo valor é tratado, menos o que já veio de html`` ----------
 
@@ -54,6 +55,10 @@ function progresso(eventoId) {
     <span class="detalhe">${lista.length ? `${feitas} de ${lista.length} feitas` : 'Nenhuma demanda ainda'}${abertas > 0 && html` · <mark>${abertas} sem responsável</mark>`}</span>`;
 }
 
+const camposDeAcesso = (tipoSenha, regra) => html`
+  <label>Usuário <input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Senha <input name="senha" type="password" autocomplete="${tipoSenha}" required ${regra}></label>`;
+
 const datasDoEvento = e => e.datas.map(dataCurta).join(', ');
 
 // ---------- Instalação no celular ----------
@@ -76,11 +81,52 @@ const telas = {
   entrar: () => ({
     titulo: 'Checklist Eventos Sartre',
     corpo: html`
-      ${convite()}
-      <h2>Quem é você?</h2>
-      <p class="ajuda">Escolha um nome para testar. Depois, troque de pessoa para ver os avisos que ela recebe.</p>
-      <div class="pessoas">${dados.pessoas.map(p => html`<button data-acao="entrar" data-id="${p.id}">${p.nome}</button>`)}</div>`,
+      <h2>Entrar</h2>
+      <form data-envio="entrar">
+        ${camposDeAcesso('current-password')}
+        <button class="principal">Entrar</button>
+      </form>
+      <p class="ajuda">Primeiro acesso ou esqueceu a senha? Peça um convite à coordenação.</p>
+      ${convite()}`,
   }),
+
+  convite: codigo => ({
+    titulo: 'Checklist Eventos Sartre',
+    corpo: html`
+      <h2>Crie seu acesso</h2>
+      <form data-envio="aceitarConvite">
+        <input type="hidden" name="codigo" value="${codigo}">
+        ${camposDeAcesso('new-password', html`minlength="10" maxlength="72"`)}
+        <p class="ajuda">Use pelo menos 10 caracteres e não repita a senha de outro lugar.</p>
+        <button class="principal">Criar e entrar</button>
+      </form>`,
+  }),
+
+  conta() {
+    const eu = dados.usuario();
+    return {
+      titulo: 'Minha conta',
+      corpo: html`
+        <section class="cartao">
+          <strong>${eu.nome}</strong>
+          ${eu.coordena && html`<span class="detalhe">Coordenação</span>`}
+          <button data-acao="sair">Sair deste aparelho</button>
+        </section>
+        ${convite()}
+        ${eu.coordena && html`
+          <h2>Equipe</h2>
+          <button class="principal" data-acao="convidar">+ Convidar pessoa</button>
+          ${dados.equipe().map(p => html`
+            <section class="cartao">
+              <strong>${p.nome}</strong>
+              <span class="detalhe">${p.entrou ? 'Já tem acesso' : 'Convite ainda não usado'}</span>
+              ${!p.coordena && html`<div class="botoes">
+                <button data-acao="novoConvite" data-id="${p.id}">${p.entrou ? 'Trocar senha' : 'Novo convite'}</button>
+                <button class="perigo" data-acao="removerPessoa" data-id="${p.id}">Remover</button>
+              </div>`}
+            </section>`)}`}`,
+    };
+  },
 
   minhas() {
     const lista = dados.minhasDemandas();
@@ -157,11 +203,9 @@ const telas = {
     const esgotadas = alertas.filter(dados.esgotou);
     const proximas = alertas.filter(d => dados.alertaDePrazo(d)?.tipo === 'proxima');
     const abertas = alertas.filter(d => !dados.alertaDePrazo(d));
-    const avisos = dados.meusAvisos();
+    const avisos = dados.avisos();
     const corpo = html`
-      ${'Notification' in window && Notification.permission === 'granted'
-        ? html`<button data-acao="testarNotificacao">Testar notificação neste celular</button>`
-        : html`<button class="principal" data-acao="ativarNotificacoes">Ativar notificações</button>`}
+      ${!notificacoesAtivas() && html`<button class="principal" data-acao="ativarNotificacoes">Ativar notificações neste celular</button>`}
       ${esgotadas.length > 0 && html`<h2 class="urgente">⚠ Prazo esgotado</h2>${listaDemandas(esgotadas, true)}`}
       <h2>Prazos chegando</h2>
       ${proximas.length ? listaDemandas(proximas, true) : vazio('Nenhum prazo chegando.')}
@@ -172,23 +216,27 @@ const telas = {
           <span>${a.texto}</span>
           <span class="detalhe">${dados.evento(a.eventoId).nome} · ${momento(a.quando)}</span>
         </button>`) : vazio('Nenhuma novidade por enquanto.')}`;
-    dados.marcarAvisosComoLidos();
     return { titulo: 'Avisos', corpo };
   },
 };
 
-function desenhar() {
-  const pessoa = dados.usuario();
+function telaAtual() {
   const [nome, id] = location.hash.slice(2).split('/');
-  const rota = !pessoa ? 'entrar' : Object.hasOwn(telas, nome) && nome !== 'entrar' ? nome : 'minhas';
+  if (nome === 'convite') return [nome, id];
+  if (!dados.usuario()) return ['entrar'];
+  return Object.hasOwn(telas, nome) && nome !== 'entrar' ? [nome, id] : ['minhas'];
+}
+
+function desenhar() {
+  const [rota, id] = telaAtual();
+  const pessoa = rota === 'convite' ? null : dados.usuario();
   const { titulo, corpo, voltar } = telas[rota](id);
 
   $('#topo').innerHTML = html`
-    <div class="faixa">Demonstração · dados só neste aparelho${pessoa && html` · <button data-acao="recomecar">Recomeçar</button>`}</div>
     <div class="barra">
       ${voltar && html`<a href="#/eventos" aria-label="Voltar aos eventos">‹</a>`}
       <h1>${titulo}</h1>
-      ${pessoa && html`<button data-acao="sair" aria-label="Trocar de pessoa. Você é ${pessoa.nome}">${pessoa.nome} ⇄</button>`}
+      ${pessoa && html`<a class="conta" href="#/conta" aria-label="Minha conta: ${pessoa.nome}">${pessoa.nome.split(' ')[0]}</a>`}
     </div>`;
   $('#tela').innerHTML = corpo;
 
@@ -209,9 +257,10 @@ function abrirJanela(conteudo, aoSalvar) {
   janela.firstElementChild.onsubmit = e => {
     e.preventDefault();
     const campos = new FormData(e.target);
-    janela.close();
-    aoSalvar(campos);
-    desenhar();
+    executar(async () => {
+      await aoSalvar(campos);
+      janela.close();
+    }, e.submitter);
   };
   if (!janela.open) janela.showModal();
   janela.scrollTop = 0;
@@ -229,41 +278,65 @@ const texto = (campos, nome) => (campos.get(nome) ?? '').trim();
 const campoData = (valor = '', obrigatorio = false) =>
   html`<input type="date" name="datas" value="${valor}" aria-label="Data" ${obrigatorio && html`required`}>`;
 
+function mostrarConvite(nome, link) {
+  abrirJanela(html`
+    <h2>Convite de ${nome}</h2>
+    <p class="ajuda">Envie só para essa pessoa. O link funciona uma única vez e vale por 7 dias.</p>
+    <label>Link <input name="link" readonly value="${link}"></label>
+    <div class="botoes">
+      <button type="button" class="principal" data-acao="copiarConvite">Copiar link</button>
+      <button type="button" data-acao="fechar">Fechar</button>
+    </div>`);
+}
+
 const acoes = {
   async instalar() {
     await instalador.prompt();
     instalador = null;
-    desenhar();
   },
 
-  entrar({ id }) {
-    dados.entrar(id);
-    location.hash = '#/minhas';
-    desenhar();
-    lembrarPrazos();
+  async sair() {
+    await dados.sair();
+    location.hash = '';
   },
 
-  sair() {
-    dados.sair();
-    desenhar();
+  convidar() {
+    abrirJanela(html`
+      <h2>Convidar pessoa</h2>
+      <label>Nome <input name="nome" maxlength="60" required pattern=".*\\S.*"></label>
+      <div class="botoes"><button class="principal">Criar convite</button><button type="button" data-acao="fechar">Cancelar</button></div>`,
+    async campos => {
+      const { link } = await dados.convidar(texto(campos, 'nome'));
+      setTimeout(() => mostrarConvite(texto(campos, 'nome'), link));
+    });
   },
 
-  recomecar() {
-    if (!confirm('Apagar o que foi testado e voltar aos exemplos?')) return;
-    dados.recomecar();
-    desenhar();
+  async novoConvite({ id }) {
+    const { nome } = dados.pessoa(Number(id));
+    const { link } = await dados.novoConvite(id);
+    mostrarConvite(nome, link);
+  },
+
+  async copiarConvite(_, botao) {
+    await navigator.clipboard.writeText(botao.form.link.value);
+    recado('Link copiado. Envie só para essa pessoa.');
+  },
+
+  async removerPessoa({ id }) {
+    const { nome } = dados.pessoa(Number(id));
+    if (!confirm(`Remover ${nome}? O acesso acaba na hora e as demandas não feitas ficam em aberto.`)) return;
+    await dados.removerPessoa(id);
   },
 
   fechar: () => janela.close(),
   imprimir: () => window.print(),
   outraData: (_, botao) => botao.insertAdjacentHTML('beforebegin', campoData()),
 
-  marcar({ id }) {
+  async marcar({ id }) {
     const d = dados.demanda(Number(id));
     const status = d.status === 'feito' ? 'pendente' : 'feito';
-    dados.atualizarDemanda(d.id, { ...d, status });
+    await dados.salvarDemanda({ status }, d);
     recado(status === 'feito' ? 'Feito! A equipe foi avisada.' : 'Demanda reaberta.');
-    desenhar();
   },
 
   abrirDemanda({ id }) {
@@ -284,14 +357,12 @@ const acoes = {
         <textarea name="observacoes" rows="4" placeholder="Ex.: alguém na unidade para receber no dia…">${d.observacoes}</textarea></label>
       ${rodape(html`<button type="button" data-acao="editarDemanda" data-id="${d.id}">Editar demanda</button>`)}
       <details><summary>Histórico</summary>
-        <ul class="historico">${d.historico.map(h => html`<li>${momento(h.quando)} · ${dados.pessoas[h.quem].nome} ${h.texto}</li>`)}</ul>
+        <ul class="historico">${d.historico.map(h => html`<li>${momento(h.quando)} · ${dados.pessoa(h.quem).nome} ${h.texto}</li>`)}</ul>
       </details>`,
-    campos => {
-      dados.atualizarDemanda(d.id, {
-        status: campos.get('status') ?? d.status,
-        andamento: pode ? texto(campos, 'andamento') : d.andamento,
-        observacoes: texto(campos, 'observacoes'),
-      });
+    async campos => {
+      const mudancas = { observacoes: texto(campos, 'observacoes') };
+      if (pode) Object.assign(mudancas, { status: campos.get('status'), andamento: texto(campos, 'andamento') });
+      await dados.salvarDemanda(mudancas, d);
       recado('Salvo.');
     });
   },
@@ -299,7 +370,7 @@ const acoes = {
   editarDemanda({ id, evento }) {
     const d = dados.demanda(Number(id)) ?? { eventoId: Number(evento), tarefa: '', responsaveis: [], prazo: '', observacoes: '', lembretes: dados.LEMBRETE_PADRAO };
     const outroLembrete = d.lembretes.find(dias => !dados.OPCOES_DE_LEMBRETE.includes(dias));
-    const opcoes = [{ id: 'equipe', nome: 'Equipe toda' }, ...dados.pessoas];
+    const opcoes = [{ id: 'equipe', nome: 'Equipe toda' }, ...dados.equipe()];
     abrirJanela(html`
       <h2>${d.id ? 'Editar demanda' : 'Nova demanda'}</h2>
       <label>O que precisa ser feito?
@@ -316,25 +387,24 @@ const acoes = {
         <input type="number" name="lembretes" min="1" max="365" inputmode="numeric" value="${outroLembrete}" placeholder="Ex.: 10"></label>
       <label>Observações <textarea name="observacoes" rows="4">${d.observacoes}</textarea></label>
       ${rodape(d.id && dados.podeExcluirDemanda(d) && html`<button type="button" class="perigo" data-acao="excluirDemanda" data-id="${d.id}">Excluir</button>`)}`,
-    campos => {
+    async campos => {
       const marcados = campos.getAll('responsaveis');
-      dados.salvarDemanda({
+      await dados.salvarDemanda({
         eventoId: d.eventoId,
         tarefa: texto(campos, 'tarefa'),
         responsaveis: marcados.includes('equipe') ? ['equipe'] : marcados.map(Number),
         prazo: campos.get('prazo'),
         lembretes: [...new Set(campos.getAll('lembretes').filter(Boolean).map(Number))].sort((a, b) => b - a),
         observacoes: texto(campos, 'observacoes'),
-      }, d.id);
+      }, d);
       recado('Demanda salva.');
     });
   },
 
-  excluirDemanda({ id }) {
+  async excluirDemanda({ id }) {
     if (!confirm('Excluir esta demanda?')) return;
-    dados.excluirDemanda(Number(id));
+    await dados.excluirDemanda(id);
     janela.close();
-    desenhar();
   },
 
   editarEvento({ id }) {
@@ -355,23 +425,23 @@ const acoes = {
       ${campo('publico', 'Público-alvo / segmento')}
       <div class="dupla">${campo('alunos', 'Alunos', numero)}${campo('demais', 'Demais', numero)}</div>
       ${rodape(e.id && dados.podeExcluirEvento() && html`<button type="button" class="perigo" data-acao="excluirEvento" data-id="${e.id}">Excluir</button>`)}`,
-    campos => {
+    async campos => {
       const valores = Object.fromEntries(
         ['nome', 'horario', 'local', 'unidade', 'diretor', 'publico'].map(nome => [nome, texto(campos, nome)]));
-      const novo = dados.salvarEvento({
+      const { id: salvo } = await dados.salvarEvento({
         ...valores,
         datas: [...new Set(campos.getAll('datas').filter(Boolean))].sort(),
         alunos: Number(campos.get('alunos')),
         demais: Number(campos.get('demais')),
       }, e.id);
-      location.hash = `#/evento/${novo}`;
+      location.hash = `#/evento/${salvo}`;
       recado('Evento salvo.');
     });
   },
 
-  excluirEvento({ id }) {
+  async excluirEvento({ id }) {
     if (!confirm('Excluir este evento e todas as demandas dele?')) return;
-    dados.excluirEvento(Number(id));
+    await dados.excluirEvento(id);
     janela.close();
     location.hash = '#/eventos';
   },
@@ -384,8 +454,8 @@ const acoes = {
       <p class="ajuda">As demandas chegam sem responsável e sem prazo, para você ajustar. O outro evento não muda.</p>
       <label>Copiar de <select name="origem">${outros.map(e => html`<option value="${e.id}">${e.nome}</option>`)}</select></label>
       <div class="botoes"><button class="principal">Copiar</button><button type="button" data-acao="fechar">Cancelar</button></div>`,
-    campos => {
-      dados.copiarDemandas(Number(campos.get('origem')), Number(id));
+    async campos => {
+      await dados.copiarDemandas(Number(campos.get('origem')), id);
       recado('Lista copiada.');
     });
   },
@@ -393,59 +463,111 @@ const acoes = {
   async ativarNotificacoes() {
     if (!('Notification' in window)) return recado('No iPhone, instale o app na Tela de Início e tente de novo.');
     if (await Notification.requestPermission() !== 'granted') return recado('As notificações estão bloqueadas nos ajustes do celular.');
-    desenhar();
-    acoes.testarNotificacao();
+    await dados.receberNotificacoes();
+    recado('Pronto! Este celular vai receber os avisos.');
   },
-
-  testarNotificacao: () => notificar('Exemplo de aviso', 'Nova demanda para você: Alugar 20 mesas'),
 };
 
-// ---------- Avisos na tela e no celular ----------
+// Formulários que ficam na própria tela.
+const envios = {
+  entrar: campos => dados.entrar(campos.get('usuario'), campos.get('senha')),
+  async aceitarConvite(campos) {
+    await dados.aceitarConvite(campos.get('codigo'), campos.get('usuario'), campos.get('senha'));
+    history.replaceState(null, '', '#/minhas');
+  },
+};
+
+// ---------- Avisos na tela ----------
 
 function recado(mensagem) {
-  const caixa = $('#recado');
   caixa.textContent = mensagem;
+  // Uma janela aberta cobre a página: o recado precisa aparecer dentro dela.
+  (janela.open ? janela : document.body).append(caixa);
   caixa.classList.add('visivel');
   clearTimeout(recado.tempo);
-  recado.tempo = setTimeout(() => caixa.classList.remove('visivel'), 3000);
+  recado.tempo = setTimeout(() => caixa.classList.remove('visivel'), 4000);
 }
 
-async function notificar(titulo, corpo) {
-  const registro = await navigator.serviceWorker.ready;
-  registro.showNotification(titulo, { body: corpo, icon: 'icones/icone-192.png' });
-}
+janela.addEventListener('close', () => document.body.append(caixa));
 
-// Na demonstração o lembrete aparece ao abrir o app; com o servidor, chegará com ele fechado.
-function lembrarPrazos() {
-  if (!dados.usuario() || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const tarefas = lista => lista.map(d => d.tarefa).join(', ');
-  const alertas = dados.demandasComAlerta();
-  const esgotadas = alertas.filter(dados.esgotou);
-  const lembretes = alertas.filter(dados.lembraHoje);
-  const abertas = alertas.filter(dados.emAberto);
-  if (abertas.length) notificar('Demandas sem responsável', tarefas(abertas));
-  if (lembretes.length) notificar('Lembrete de prazo', tarefas(lembretes));
-  if (esgotadas.length) notificar('⚠ Prazo esgotado e ainda não feito', tarefas(esgotadas));
-}
+const notificacoesAtivas = () => 'Notification' in window && Notification.permission === 'granted';
 
 // ---------- Início ----------
 
+// Todo pedido passa por aqui: evita toque duplo, mostra o erro e redesenha.
+async function executar(tarefa, botao) {
+  const estavaDentro = dados.usuario();
+  if (botao) botao.disabled = true;
+  try {
+    await tarefa();
+    desenhar();
+  } catch (erro) {
+    recado(erro.message);
+    if (estavaDentro && !dados.usuario()) {
+      janela.close();
+      desenhar();
+    }
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
+
 document.addEventListener('click', e => {
   const alvo = e.target.closest('[data-acao]');
-  if (alvo) acoes[alvo.dataset.acao](alvo.dataset, alvo);
+  if (!alvo) return;
+  const resultado = acoes[alvo.dataset.acao](alvo.dataset, alvo);
+  if (resultado instanceof Promise) executar(() => resultado, alvo);
+});
+
+document.addEventListener('submit', e => {
+  const envio = envios[e.target.dataset.envio];
+  if (!envio) return;
+  e.preventDefault();
+  executar(async () => {
+    await envio(new FormData(e.target));
+    religarNotificacoes();
+  }, e.submitter);
 });
 
 window.addEventListener('hashchange', () => {
   desenhar();
   scrollTo(0, 0);
+  lerAvisos();
 });
 
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   instalador = e;
-  if (!dados.usuario()) desenhar();
 });
 
+// Ao abrir a tela de avisos, eles passam a contar como lidos na próxima atualização.
+function lerAvisos() {
+  if (telaAtual()[0] === 'avisos' && dados.temAvisoNovo()) dados.marcarAvisosComoLidos().catch(() => {});
+}
+
+const religarNotificacoes = () => {
+  if (dados.usuario() && notificacoesAtivas()) dados.receberNotificacoes().catch(() => {});
+};
+
+// Busca novidades ao voltar para o app e a cada 20 segundos, só com ele na tela.
+async function sincronizar() {
+  if (document.hidden || !dados.usuario()) return;
+  try {
+    if (await dados.atualizar()) desenhar();
+  } catch {
+    if (!dados.usuario()) desenhar();
+  }
+}
+
+document.addEventListener('visibilitychange', sincronizar);
+setInterval(sincronizar, 20000);
+
 navigator.serviceWorker?.register('sw.js');
+try {
+  await dados.atualizar();
+} catch (erro) {
+  if (erro.message.startsWith('Sem conexão')) recado(erro.message);
+}
 desenhar();
-lembrarPrazos();
+religarNotificacoes();
+lerAvisos();
